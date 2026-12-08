@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: contentflow
+      POSTGRES_USER: contentflow
+      POSTGRES_PASSWORD: contentflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - contentflow-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U contentflow -d contentflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  contentflow-postgres:

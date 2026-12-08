@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD CONSTRAINT "projects_title_length" CHECK (char_length(btrim("projects"."title")) between 1 and 120);
