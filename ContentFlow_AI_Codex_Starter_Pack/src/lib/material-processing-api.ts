@@ -489,5 +489,16 @@ export async function handleMaterialAnalysis(
   if (!parsed.success) {
     return errorResponse("Сохранённый результат анализа повреждён.", 500);
   }
-  return jsonResponse({ analysis: parsed.data });
+
+  const safe = stripTechnicalMetadata(parsed.data);
+  return jsonResponse({ analysis: safe });
+}
+
+function stripTechnicalMetadata(analysis: z.infer<typeof analysisResultSchema>): Omit<
+  z.infer<typeof analysisResultSchema>,
+  "schemaVersion" | "pipelineVersion"
+> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { schemaVersion: _sv, pipelineVersion: _pv, ...rest } = analysis;
+  return rest;
 }

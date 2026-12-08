@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createEvidenceSourceContext, resolveAnalysisEvidence } from "@/lib/analysis-evidence";
+import {
+  createEvidenceSourceContext,
+  resolveAnalysisEvidence,
+} from "@/lib/analysis-evidence";
 import { normalizeText } from "@/lib/text-normalizer";
 import { chunkText } from "@/lib/text-chunker";
 import type { AnalysisEvidence } from "@/lib/analysis-schema";
@@ -56,5 +59,94 @@ describe("analysis evidence source mapping", () => {
     if (resolution.verified) {
       expect(resolution.quote).toBe("Exact source quote.");
     }
+  });
+
+  it("returns unverified when the quote does not match the normalized source text", () => {
+    const source = "The quick brown fox jumps over the lazy dog.";
+    const context = createEvidenceSourceContext(source);
+    const quote = "The quick brown cat jumps over the lazy dog.";
+
+    const evidence = {
+      chunkIndex: 0,
+      quote,
+      start: 0,
+      end: quote.length,
+    };
+
+    const resolution = resolveAnalysisEvidence(evidence, context);
+    expect(resolution.verified).toBe(false);
+    if (!resolution.verified) {
+      expect(resolution.quote).toBe(quote);
+    }
+  });
+
+  it("returns unverified when the quote appears in normalized text but not in the raw source", () => {
+    const source = "A   source   sentence.\nAnother sentence.";
+    const normalizedText = source.replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+    const quote = "A source sentence.";
+    const start = normalizedText.indexOf(quote);
+
+    const chunk = chunkText(normalizedText)[0];
+    const evidence = {
+      chunkIndex: chunk.chunkIndex,
+      quote,
+      start,
+      end: start + quote.length,
+    };
+
+    const resolution = resolveAnalysisEvidence(evidence, createEvidenceSourceContext(source));
+    expect(resolution.verified).toBe(false);
+    if (!resolution.verified) {
+      expect(resolution.quote).toBe(quote);
+    }
+  });
+
+  it("returns unverified when chunkIndex points to a non-existent chunk", () => {
+    const source = "Some text here.";
+    const evidence: AnalysisEvidence = {
+      chunkIndex: 999,
+      quote: "Some",
+      start: 0,
+      end: 4,
+    };
+
+    const resolution = resolveAnalysisEvidence(evidence, createEvidenceSourceContext(source));
+    expect(resolution.verified).toBe(false);
+  });
+
+  it("returns unverified when offsets extend beyond the chunk boundary", () => {
+    const source = "First sentence. Second sentence.";
+    const context = createEvidenceSourceContext(source);
+    const quote = "First sentence.";
+    const start = context.normalizedText.indexOf(quote);
+
+    const chunk = context.chunks[0];
+    const evidence: AnalysisEvidence = {
+      chunkIndex: 0,
+      quote,
+      start,
+      end: chunk.endOffset + 100,
+    };
+
+    const resolution = resolveAnalysisEvidence(evidence, context);
+    expect(resolution.verified).toBe(false);
+  });
+
+  it("returns unverified when the quote extracted from normalized text does not match the raw source", () => {
+    const source = "Text with\ttabs and\r\nline breaks.";
+    const normalizedText = normalizeText(source);
+    const quote = "Text with tabs and line breaks.";
+    const start = normalizedText.indexOf(quote);
+
+    const chunk = chunkText(normalizedText)[0];
+    const evidence: AnalysisEvidence = {
+      chunkIndex: chunk.chunkIndex,
+      quote,
+      start,
+      end: start + quote.length,
+    };
+
+    const resolution = resolveAnalysisEvidence(evidence, createEvidenceSourceContext(source));
+    expect(resolution.verified).toBe(false);
   });
 });

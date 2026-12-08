@@ -4,7 +4,16 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { AnalysisEvidenceLink } from "@/components/analysis-evidence-link";
+import {
+  EMPTY_ANALYSIS_SECTION,
+  analysisUserNotes,
+  factVerificationNotice,
+  readUserFacingJson,
+  visibleWarningText,
+} from "@/lib/analysis-presentation";
 import type { AnalysisResult } from "@/lib/analysis-schema";
+
+type StrippedAnalysisResult = Omit<AnalysisResult, "schemaVersion" | "pipelineVersion">;
 
 type Material = {
   id: string;
@@ -12,28 +21,19 @@ type Material = {
   extractedText: string | null;
 };
 
-type ApiResult<T> = T & { error?: string };
-type AnalysisResponse = { analysis: AnalysisResult };
+type AnalysisResponse = { analysis: StrippedAnalysisResult };
 type MaterialResponse = { material: Material };
 
 function messageFromError(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
-
-async function readJson<T>(response: Response, fallback: string): Promise<T> {
-  const body = await response.json() as ApiResult<T>;
-  if (!response.ok) {
-    throw new Error(body.error ?? fallback);
-  }
-  return body;
+  return error instanceof Error && error.name !== "TypeError" ? error.message : fallback;
 }
 
 function EmptyAnalysisSection() {
-  return <p className="analysis-empty-field">Данных для этого раздела нет.</p>;
+  return <p className="analysis-empty-field">{EMPTY_ANALYSIS_SECTION}</p>;
 }
 
 export function MaterialAnalysisPage({ materialId }: { materialId: string }) {
-  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
+  const [analysis, setAnalysis] = useState<StrippedAnalysisResult | null>(null);
   const [material, setMaterial] = useState<Material | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -44,11 +44,11 @@ export function MaterialAnalysisPage({ materialId }: { materialId: string }) {
       fetch(`/api/materials/${encodeURIComponent(materialId)}/analysis`, {
         cache: "no-store",
         signal: controller.signal,
-      }).then((response) => readJson<AnalysisResponse>(response, "Не удалось загрузить результат анализа.")),
+      }).then((response) => readUserFacingJson<AnalysisResponse>(response, "Не удалось загрузить результат анализа.")),
       fetch(`/api/materials/${encodeURIComponent(materialId)}`, {
         cache: "no-store",
         signal: controller.signal,
-      }).then((response) => readJson<MaterialResponse>(response, "Не удалось загрузить исходный материал.")),
+      }).then((response) => readUserFacingJson<MaterialResponse>(response, "Не удалось загрузить исходный материал.")),
     ])
       .then(([analysisResponse, materialResponse]) => {
         setAnalysis(analysisResponse.analysis);
@@ -98,14 +98,9 @@ export function MaterialAnalysisPage({ materialId }: { materialId: string }) {
       <header className="analysis-heading">
         <p className="eyebrow">РЕЗУЛЬТАТ АНАЛИЗА</p>
         <h1>{material.title}</h1>
-        <p className="analysis-provider-note">
-          {analysis.provider.key === "mock"
-            ? "Детерминированный демонстрационный анализ. Это не настоящая AI-модель; выводы основаны только на простых правилах."
-            : `Провайдер: ${analysis.provider.key}${analysis.provider.model ? ` · ${analysis.provider.model}` : ""}`}
-        </p>
-        <p className="analysis-version-note">
-          Схема {analysis.schemaVersion} · pipeline {analysis.pipelineVersion}
-        </p>
+        {analysisUserNotes(analysis.provider.key).map((note) => (
+          <p className="analysis-provider-note" key={note}>{note}</p>
+        ))}
         <Link className="button-secondary analysis-source-button" href={`/materials/${encodeURIComponent(materialId)}`}>
           Исходный материал <ExternalLink size={14} aria-hidden="true" />
         </Link>
@@ -143,19 +138,17 @@ export function MaterialAnalysisPage({ materialId }: { materialId: string }) {
       <section className="analysis-section">
         <h2>Факты</h2>
         {analysis.facts.length === 0 ? <EmptyAnalysisSection /> : (
-          <>
-            <p className="analysis-disclaimer">Эти утверждения извлечены из источника и не проверялись независимо.</p>
-            <ul className="analysis-result-list">
-              {analysis.facts.map((fact, index) => (
-                <li key={`${fact.claim}-${index}`}>
-                  <p>{fact.claim}</p>
-                  <div className="analysis-evidence-list">
-                    {fact.evidence.length ? fact.evidence.map(evidenceLink) : noEvidence}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </>
+          <ul className="analysis-result-list">
+            {analysis.facts.map((fact, index) => (
+              <li key={`${fact.claim}-${index}`}>
+                <p>{fact.claim}</p>
+                <p className="analysis-disclaimer">{factVerificationNotice(fact.verification)}</p>
+                <div className="analysis-evidence-list">
+                  {fact.evidence.length ? fact.evidence.map(evidenceLink) : noEvidence}
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
@@ -248,7 +241,7 @@ export function MaterialAnalysisPage({ materialId }: { materialId: string }) {
           <ul className="analysis-warning-list">
             {analysis.warnings.map((warning, index) => (
               <li key={`${warning.code}-${index}`}>
-                <strong>{warning.message} <code>{warning.code}</code></strong>
+                <strong>{visibleWarningText(warning)}</strong>
                 <div className="analysis-evidence-list">
                   {warning.evidence.length ? warning.evidence.map(evidenceLink) : noEvidence}
                 </div>

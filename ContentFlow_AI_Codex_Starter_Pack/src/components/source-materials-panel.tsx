@@ -3,6 +3,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowUpRight, FileText, Paperclip, Trash2, Upload } from "lucide-react";
+import {
+  analysisStatusLabel,
+  materialStatusLabel,
+  userFacingMaterialError,
+  userFacingRequestError,
+} from "@/lib/analysis-presentation";
 
 type MaterialType = "text" | "txt" | "docx" | "pdf";
 type MaterialStatus = "uploaded" | "processing" | "ready" | "failed";
@@ -27,7 +33,7 @@ type MaterialsResponse = { materials: SourceMaterialRecord[]; error?: string };
 type MaterialResponse = { material: SourceMaterialRecord; error?: string };
 
 function messageFromError(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
+  return error instanceof Error && error.name !== "TypeError" ? error.message : fallback;
 }
 
 function fileSize(bytes: number): string {
@@ -42,34 +48,6 @@ function fileSize(bytes: number): string {
 
 function formatName(sourceType: MaterialType): string {
   return sourceType === "text" ? "Текст" : sourceType.toUpperCase();
-}
-
-function statusName(status: MaterialStatus): string {
-  switch (status) {
-    case "uploaded":
-      return "Загружен";
-    case "processing":
-      return "Обрабатывается";
-    case "ready":
-      return "Готов";
-    case "failed":
-      return "Ошибка";
-  }
-}
-
-function analysisStatusName(status: AnalysisJobStatus | null | undefined): string {
-  switch (status) {
-    case "queued":
-      return "В очереди";
-    case "running":
-      return "Анализируется";
-    case "succeeded":
-      return "Анализ завершён";
-    case "failed":
-      return "Ошибка анализа";
-    default:
-      return "Анализ не запускался";
-  }
 }
 
 export function SourceMaterialsPanel({ projectId }: { projectId: string }) {
@@ -96,7 +74,7 @@ export function SourceMaterialsPanel({ projectId }: { projectId: string }) {
       .then(async (response) => {
         const result = (await response.json()) as MaterialsResponse;
         if (!response.ok) {
-          throw new Error(result.error ?? "Не удалось загрузить исходные материалы.");
+          throw new Error(userFacingRequestError(response.status, result.error, "Не удалось загрузить исходные материалы."));
         }
         return result.materials;
       })
@@ -123,7 +101,7 @@ export function SourceMaterialsPanel({ projectId }: { projectId: string }) {
 
   async function responseError(response: Response, fallback: string): Promise<Error> {
     const body = (await response.json().catch(() => null)) as { error?: string } | null;
-    return new Error(body?.error ?? fallback);
+    return new Error(userFacingRequestError(response.status, body?.error, fallback));
   }
 
   async function uploadFile(file: File) {
@@ -367,13 +345,15 @@ export function SourceMaterialsPanel({ projectId }: { projectId: string }) {
                   </p>
                 </div>
                 <div className="material-statuses">
-                  <span className={`material-status status-${material.status}`}>{statusName(material.status)}</span>
+                  <span className={`material-status status-${material.status}`}>{materialStatusLabel(material.status)}</span>
                   <span className={`analysis-status analysis-${material.processingStatus ?? "none"}`}>
-                    {analysisStatusName(material.processingStatus)}
+                    {analysisStatusLabel(material.processingStatus)}
                   </span>
                 </div>
               </div>
-              {material.errorMessage && <p className="material-error-text">{material.errorMessage}</p>}
+              {userFacingMaterialError(material.errorMessage) && (
+                <p className="material-error-text">{userFacingMaterialError(material.errorMessage)}</p>
+              )}
               <div className="material-actions">
                 <Link className="text-button" href={`/materials/${encodeURIComponent(material.id)}`}>
                   Открыть материал <ArrowUpRight size={13} aria-hidden="true" />

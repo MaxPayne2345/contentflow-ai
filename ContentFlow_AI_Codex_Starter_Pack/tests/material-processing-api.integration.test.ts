@@ -453,7 +453,7 @@ describe("material processing HTTP API PostgreSQL integration", () => {
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body.analysis.provider).toMatchObject({ key: "mock", model: null });
-    expect(body.analysis.schemaVersion).toBe(ANALYSIS_SCHEMA_VERSION);
+    expect(body.analysis).not.toHaveProperty("schemaVersion");
 
     const foreign = await handleMaterialAnalysis(
       makeRequest(`/api/materials/${userB.materialId}/analysis`, { cookie: userA.cookie }),
@@ -597,5 +597,85 @@ describe("material processing HTTP API PostgreSQL integration", () => {
     );
     expect(response.status).toBe(400);
     expect(JSON.stringify(await response.json())).not.toContain(userB.email);
+  });
+
+  it("strips technical metadata from analysis result response", async () => {
+    await createSuccessfulJob(userA.materialId);
+    const response = await handleMaterialAnalysis(
+      makeRequest(`/api/materials/${userA.materialId}/analysis`, { cookie: userA.cookie }),
+      userA.materialId,
+      testAuth,
+      database,
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+
+    expect(body.analysis).not.toHaveProperty("schemaVersion");
+    expect(body.analysis).not.toHaveProperty("pipelineVersion");
+    expect(body.analysis).toHaveProperty("topic");
+    expect(body.analysis).toHaveProperty("summary");
+    expect(body.analysis).toHaveProperty("facts");
+
+    const json = JSON.stringify(body.analysis);
+    expect(json).not.toContain("schema_version");
+    expect(json).not.toContain("pipeline_version");
+    expect(json).not.toContain("provider_version");
+    expect(json).not.toContain("fingerprint");
+  });
+
+  it("does not create duplicate jobs on retry when material has succeeded status", async () => {
+    const successfulJob = await createSuccessfulJob(userA.materialId);
+    const existingCount = await database
+      .select({ count: schema.materialProcessingJobs.id })
+      .from(schema.materialProcessingJobs)
+      .where(eq(schema.materialProcessingJobs.materialId, userA.materialId));
+    const initialCount = existingCount.length;
+
+    const retryResponse = await handleMaterialProcessingRetry(
+      makeRequest(`/api/materials/${userA.materialId}/processing/retry`, {
+        method: "POST",
+        cookie: userA.cookie,
+      }),
+      userA.materialId,
+      testAuth,
+      database,
+    );
+    expect(retryResponse.status).toBe(200);
+    const retryBody = await retryResponse.json();
+    expect(retryBody.job.id).toBe(successfulJob.id);
+
+    const afterRetryCount = await database
+      .select({ count: schema.materialProcessingJobs.id })
+      .from(schema.materialProcessingJobs)
+      .where(eq(schema.materialProcessingJobs.materialId, userA.materialId));
+    expect(afterRetryCount.length).toBe(initialCount);
+  });
+
+  it("returns safe error messages for analysis API with database corruption", async () => {
+    const job = await createMaterialProcessingJob(database, userA.materialId);
+    await database.transaction(async (transaction) => {
+      await transaction
+        .update(schema.materialProcessingJobs)
+        .set({ status: "succeeded", finishedAt: new Date() })
+        .where(eq(schema.materialProcessingJobs.id, job.id));
+      await transaction.insert(schema.materialAnalysisResults).values({
+        jobId: job.id,
+        schemaVersion: ANALYSIS_SCHEMA_VERSION,
+        resultJson: { corrupted: true, data: "no schema" },
+      });
+    });
+
+    const response = await handleMaterialAnalysis(
+      makeRequest(`/api/materials/${userA.materialId}/analysis`, { cookie: userA.cookie }),
+      userA.materialId,
+      testAuth,
+      database,
+    );
+    expect(response.status).toBe(500);
+    const body = await response.json();
+    expect(body.error).toBe("Сохранённый результат анализа повреждён.");
+    expect(body.error).not.toContain("schema_version");
+    expect(body.error).not.toContain("fingerprint");
+    expect(body.error).not.toContain("stack");
   });
 });

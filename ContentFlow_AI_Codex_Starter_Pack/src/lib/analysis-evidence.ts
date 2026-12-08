@@ -12,6 +12,63 @@ export type EvidenceResolution =
   | { verified: true; before: string; quote: string; after: string }
   | { verified: false; quote: string };
 
+const EVIDENCE_HASH_PREFIX = "#evidence=";
+
+export function analysisEvidenceHash(evidence: AnalysisEvidence): string {
+  return `${EVIDENCE_HASH_PREFIX}${encodeURIComponent(JSON.stringify({
+    chunkIndex: evidence.chunkIndex,
+    start: evidence.start,
+    end: evidence.end,
+    quote: evidence.quote,
+  }))}`;
+}
+
+export function analysisEvidenceHref(materialId: string, evidence: AnalysisEvidence): string {
+  return `/materials/${encodeURIComponent(materialId)}${analysisEvidenceHash(evidence)}`;
+}
+
+function parseEvidencePayload(payload: string): unknown {
+  try {
+    return JSON.parse(payload);
+  } catch {
+    return JSON.parse(decodeURIComponent(payload));
+  }
+}
+
+export function parseAnalysisEvidenceHash(hash: string): AnalysisEvidence | undefined {
+  if (!hash.startsWith(EVIDENCE_HASH_PREFIX)) {
+    return undefined;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = parseEvidencePayload(hash.slice(EVIDENCE_HASH_PREFIX.length));
+  } catch {
+    return undefined;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return undefined;
+  }
+
+  const record = parsed as Record<string, unknown>;
+  if (
+    !Number.isSafeInteger(record.chunkIndex) ||
+    !Number.isSafeInteger(record.start) ||
+    !Number.isSafeInteger(record.end) ||
+    typeof record.quote !== "string" ||
+    record.quote.trim().length === 0
+  ) {
+    return undefined;
+  }
+
+  return {
+    chunkIndex: record.chunkIndex as number,
+    start: record.start as number,
+    end: record.end as number,
+    quote: record.quote,
+  };
+}
+
 export function createEvidenceSourceContext(sourceText: string): EvidenceSourceContext {
   const normalizedText = normalizeText(sourceText);
   return {

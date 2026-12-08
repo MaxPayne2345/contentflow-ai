@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { analysisEvidenceHref } from "@/lib/analysis-evidence";
 import type { AnalysisEvidence } from "@/lib/analysis-schema";
 
 export function AnalysisEvidenceLink({
@@ -11,7 +12,7 @@ export function AnalysisEvidenceLink({
   return (
     <Link
       className="analysis-evidence-link"
-      href={`/materials/${encodeURIComponent(materialId)}#evidence-${evidence.chunkIndex}-${evidence.start}-${evidence.end}`}
+      href={analysisEvidenceHref(materialId, evidence)}
     >
       Источник: «{evidence.quote}»
     </Link>
