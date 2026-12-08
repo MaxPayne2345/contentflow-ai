@@ -230,6 +230,58 @@ afterAll(async () => {
 });
 
 describe("Source materials PostgreSQL integration", () => {
+  it("includes only the latest analysis status in the project material list", async () => {
+    const uploaded = await uploadText(
+      userA.projectId,
+      userA.cookie,
+      "Analysis status test",
+      "Material text for the project list.",
+    );
+    const material = (await uploaded.json()).material;
+    const olderCreatedAt = new Date("2025-01-01T00:00:00.000Z");
+    const newerCreatedAt = new Date("2025-01-02T00:00:00.000Z");
+
+    await database.insert(schema.materialProcessingJobs).values([
+      {
+        materialId: material.id,
+        status: "failed",
+        contentSha256: "a".repeat(64),
+        pipelineVersion: "pipeline-test",
+        normalizerVersion: "normalizer-test",
+        chunkerVersion: "chunker-test",
+        providerKey: "mock",
+        providerVersion: "mock-test",
+        createdAt: olderCreatedAt,
+      },
+      {
+        materialId: material.id,
+        status: "succeeded",
+        contentSha256: "b".repeat(64),
+        pipelineVersion: "pipeline-test",
+        normalizerVersion: "normalizer-test",
+        chunkerVersion: "chunker-test",
+        providerKey: "mock",
+        providerVersion: "mock-test",
+        createdAt: newerCreatedAt,
+      },
+    ]);
+
+    const listed = await handleProjectMaterials(
+      makeRequest(`/api/projects/${userA.projectId}/materials`, { cookie: userA.cookie }),
+      userA.projectId,
+      testAuth,
+      database,
+      storage,
+    );
+    expect(listed.status).toBe(200);
+    const listedMaterial = (await listed.json()).materials.find(
+      (row: { id: string }) => row.id === material.id,
+    );
+    expect(listedMaterial.processingStatus).toBe("succeeded");
+    expect(listedMaterial).not.toHaveProperty("extractedText");
+    expect(listedMaterial).not.toHaveProperty("storageKey");
+  });
+
   it("extracts inserted text, TXT, DOCX and PDF and deletes private files", async () => {
     const unauthenticated = await handleProjectMaterials(
       makeRequest(`/api/projects/${userA.projectId}/materials`),

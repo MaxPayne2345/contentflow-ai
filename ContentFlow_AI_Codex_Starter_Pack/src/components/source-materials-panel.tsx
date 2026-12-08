@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
-import { FileText, Paperclip, Trash2, Upload } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, FileText, Paperclip, Trash2, Upload } from "lucide-react";
 
 type MaterialType = "text" | "txt" | "docx" | "pdf";
 type MaterialStatus = "uploaded" | "processing" | "ready" | "failed";
+type AnalysisJobStatus = "queued" | "running" | "succeeded" | "failed";
 
 type SourceMaterialRecord = {
   id: string;
@@ -17,6 +19,7 @@ type SourceMaterialRecord = {
   errorMessage: string | null;
   createdAt: string;
   updatedAt: string;
+  processingStatus?: AnalysisJobStatus | null;
   extractedText?: string | null;
 };
 
@@ -51,6 +54,21 @@ function statusName(status: MaterialStatus): string {
       return "Готов";
     case "failed":
       return "Ошибка";
+  }
+}
+
+function analysisStatusName(status: AnalysisJobStatus | null | undefined): string {
+  switch (status) {
+    case "queued":
+      return "В очереди";
+    case "running":
+      return "Анализируется";
+    case "succeeded":
+      return "Анализ завершён";
+    case "failed":
+      return "Ошибка анализа";
+    default:
+      return "Анализ не запускался";
   }
 }
 
@@ -135,7 +153,7 @@ export function SourceMaterialsPanel({ projectId }: { projectId: string }) {
         throw await responseError(response, "Не удалось загрузить файл.");
       }
       const result = (await response.json()) as MaterialResponse;
-      setMaterials((current) => [result.material, ...current]);
+      setMaterials((current) => [{ ...result.material, processingStatus: null }, ...current]);
       setFileTitle("");
       if (fileInput.current) {
         fileInput.current.value = "";
@@ -180,7 +198,7 @@ export function SourceMaterialsPanel({ projectId }: { projectId: string }) {
         throw await responseError(response, "Не удалось сохранить текст.");
       }
       const result = (await response.json()) as MaterialResponse;
-      setMaterials((current) => [result.material, ...current]);
+      setMaterials((current) => [{ ...result.material, processingStatus: null }, ...current]);
       setTextTitle("");
       setText("");
     } catch (saveError) {
@@ -344,11 +362,22 @@ export function SourceMaterialsPanel({ projectId }: { projectId: string }) {
                     {formatName(material.sourceType)} · {fileSize(material.fileSizeBytes)}
                     {material.originalFilename ? ` · ${material.originalFilename}` : ""}
                   </p>
+                  <p className="material-added-date">
+                    Добавлен {new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" }).format(new Date(material.createdAt))}
+                  </p>
                 </div>
-                <span className={`material-status status-${material.status}`}>{statusName(material.status)}</span>
+                <div className="material-statuses">
+                  <span className={`material-status status-${material.status}`}>{statusName(material.status)}</span>
+                  <span className={`analysis-status analysis-${material.processingStatus ?? "none"}`}>
+                    {analysisStatusName(material.processingStatus)}
+                  </span>
+                </div>
               </div>
               {material.errorMessage && <p className="material-error-text">{material.errorMessage}</p>}
               <div className="material-actions">
+                <Link className="text-button" href={`/materials/${encodeURIComponent(material.id)}`}>
+                  Открыть материал <ArrowUpRight size={13} aria-hidden="true" />
+                </Link>
                 <button className="text-button" onClick={() => void showPreview(material.id)} type="button">
                   {previewId === material.id ? "Скрыть текст" : "Просмотр текста"}
                 </button>

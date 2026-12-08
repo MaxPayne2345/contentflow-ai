@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
-import { projects, sourceMaterials, workspaces } from "@/db/schema";
+import { materialProcessingJobs, projects, sourceMaterials, workspaces } from "@/db/schema";
 import type { createAuth } from "@/lib/auth-config";
 import {
   MAX_EXTRACTED_TEXT_BYTES,
@@ -214,7 +214,44 @@ export async function handleProjectMaterials(
       .where(eq(sourceMaterials.projectId, parsedProjectId.data))
       .orderBy(desc(sourceMaterials.createdAt));
 
-    return jsonResponse({ materials });
+    const latestJobByMaterial = new Map<string, string>();
+    if (materials.length > 0) {
+      const rankedJobs = database
+        .select({
+          materialId: materialProcessingJobs.materialId,
+          status: materialProcessingJobs.status,
+          rowNumber: sql<number>`row_number() over (
+            partition by ${materialProcessingJobs.materialId}
+            order by ${materialProcessingJobs.createdAt} desc, ${materialProcessingJobs.id} desc
+          )`.as("row_number"),
+        })
+        .from(materialProcessingJobs)
+        .where(inArray(
+          materialProcessingJobs.materialId,
+          materials.map((material) => material.id),
+        ))
+        .as("ranked_processing_jobs");
+      const jobs = await database
+        .select({
+          materialId: rankedJobs.materialId,
+          status: rankedJobs.status,
+        })
+        .from(rankedJobs)
+        .where(eq(rankedJobs.rowNumber, 1));
+
+      for (const job of jobs) {
+        if (!latestJobByMaterial.has(job.materialId)) {
+          latestJobByMaterial.set(job.materialId, job.status);
+        }
+      }
+    }
+
+    return jsonResponse({
+      materials: materials.map((material) => ({
+        ...material,
+        processingStatus: latestJobByMaterial.get(material.id) ?? null,
+      })),
+    });
   }
 
   const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();

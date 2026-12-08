@@ -229,10 +229,17 @@ button { font: inherit; }
 .material-card-copy { min-width: 0; flex: 1; }
 .material-card-copy h4 { overflow: hidden; margin: 0 0 4px; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .material-card-copy p { overflow: hidden; margin: 0; color: #87928b; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.material-card-copy .material-added-date { margin-top: 4px; color: #98a29c; }
+.material-statuses { display: flex; flex: 0 0 auto; align-items: flex-end; flex-direction: column; gap: 5px; }
 .material-status { flex: 0 0 auto; padding: 5px 7px; border-radius: 4px; background: #f0f3f0; color: #65756b; font-size: 9px; font-weight: 700; }
 .status-ready { background: #e8f3ea; color: #3b7250; }
 .status-processing, .status-uploaded { background: #fff5df; color: #896a28; }
 .status-failed { background: #fff0ed; color: #a34436; }
+.analysis-status { display: inline-flex; flex: 0 0 auto; padding: 5px 7px; border-radius: 4px; background: #f0f3f0; color: #65756b; font-size: 9px; font-weight: 700; }
+.analysis-queued, .analysis-running { background: #fff5df; color: #896a28; }
+.analysis-succeeded { background: #e8f3ea; color: #3b7250; }
+.analysis-failed { background: #fff0ed; color: #a34436; }
+.analysis-none { color: #7c8981; }
 .material-error-text { margin: 10px 0 0 45px; color: #a34436; font-size: 11px; line-height: 1.5; }
 .material-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0 0 45px; }
 .text-button { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--green-dark); cursor: pointer; font-size: 10px; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
@@ -241,6 +248,59 @@ button { font: inherit; }
 .material-preview { max-height: 330px; overflow: auto; margin: 12px 0 0 45px; padding: 12px; border-radius: 5px; background: #f6f8f5; }
 .material-preview pre { margin: 0; color: #44534a; font: 11px/1.65 "Segoe UI", "Trebuchet MS", sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
 .material-preview p { margin: 0; color: #78847d; font-size: 11px; line-height: 1.5; }
+.material-page { max-width: 970px; }
+.material-detail-card, .source-evidence-card, .source-text-disclosure, .analysis-heading, .analysis-section {
+  padding: 23px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+}
+.material-detail-card { display: grid; justify-items: start; gap: 12px; }
+.material-detail-card .eyebrow, .source-evidence-card .eyebrow { margin: 0; }
+.material-detail-card h1, .analysis-heading h1 { margin: 0; overflow-wrap: anywhere; }
+.material-detail-meta { margin: 0; color: #7c8981; font-size: 11px; }
+.material-detail-statuses { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.processing-job-card { display: grid; width: 100%; gap: 8px; padding: 13px 15px; border: 1px solid #e8ece8; border-radius: 5px; background: #fbfcfa; }
+.processing-job-card strong { font-size: 12px; }
+.processing-job-card p { margin: 5px 0 0; color: #7c8981; font-size: 11px; }
+.processing-job-card .form-error { color: #a34436; }
+.processing-live, .material-polling-note { margin: 0; color: #74817b; font-size: 11px; line-height: 1.55; }
+.source-evidence-card { margin-top: 14px; scroll-margin-top: 20px; }
+.source-evidence-card h2 { margin: 0 0 12px; font: 500 21px/1.2 Georgia, "Times New Roman", serif; }
+.source-excerpt { margin: 0; padding: 14px; border-radius: 5px; background: #f6f8f5; color: #435248; font: 12px/1.7 "Segoe UI", "Trebuchet MS", sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+.source-excerpt mark { border-radius: 2px; background: #fce89c; color: inherit; }
+.unverified-evidence { margin: 12px 0 0; padding: 12px 14px; border-left: 3px solid #d6ad4d; background: #fffaf0; color: #5e5641; font-size: 12px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.source-text-disclosure { margin-top: 14px; }
+.source-text-disclosure summary { color: var(--green-dark); cursor: pointer; font-size: 12px; font-weight: 650; }
+.source-text-disclosure pre { max-height: 600px; overflow: auto; margin: 13px 0 0; padding: 14px; border-radius: 5px; background: #f6f8f5; color: #435248; font: 12px/1.65 "Segoe UI", "Trebuchet MS", sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+.source-text-disclosure p { margin: 0; color: #7c8981; font-size: 12px; }
+.analysis-page { display: grid; gap: 13px; }
+.analysis-heading { display: grid; justify-items: start; gap: 11px; }
+.analysis-heading .eyebrow { margin: 0; }
+.analysis-provider-note { max-width: 760px; margin: 0; color: #718077; font-size: 12px; line-height: 1.6; }
+.analysis-source-button { gap: 7px; }
+.analysis-section { display: grid; gap: 13px; }
+.analysis-section h2 { margin: 0; font: 500 21px/1.2 Georgia, "Times New Roman", serif; }
+.analysis-summary { border-left: 3px solid var(--green); background: #fbfdfb; }
+.analysis-summary .eyebrow { margin: 0; }
+.analysis-summary h2 { font-size: 23px; }
+.analysis-body-text { margin: 0; color: #59695f; font-size: 13px; line-height: 1.75; white-space: pre-wrap; }
+.analysis-language, .analysis-disclaimer, .analysis-empty-field, .analysis-no-evidence { margin: 0; color: #7a877f; font-size: 11px; line-height: 1.6; }
+.analysis-empty-field { padding: 11px 12px; border-radius: 5px; background: #f7f9f6; }
+.analysis-result-list, .analysis-warning-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.analysis-result-list > li, .analysis-warning-list > li { display: grid; gap: 8px; padding: 13px; border: 1px solid #e8ece8; border-radius: 5px; background: #fcfdfb; }
+.analysis-result-list > li p, .analysis-warning-list > li p { margin: 0; color: #46564c; font-size: 12px; line-height: 1.65; white-space: pre-wrap; }
+.analysis-result-list blockquote { margin: 0; padding-left: 12px; border-left: 2px solid #a9c8b0; color: #46564c; font-size: 12px; line-height: 1.65; white-space: pre-wrap; }
+.analysis-evidence-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.analysis-evidence-link { display: inline-block; max-width: 100%; padding: 6px 8px; border: 1px solid #e3ebe3; border-radius: 4px; background: #f8fbf7; color: var(--green-dark); font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.analysis-evidence-link:hover { border-color: #b8d0bc; background: #eff7ef; }
+.analysis-premises { display: grid; gap: 5px; margin: 0; padding-left: 19px; color: #69786f; font-size: 11px; line-height: 1.55; }
+.analysis-terms { display: grid; gap: 9px; margin: 0; }
+.analysis-terms > div { display: grid; gap: 6px; padding: 12px; border: 1px solid #e8ece8; border-radius: 5px; }
+.analysis-terms dt { color: #3b4e42; font-size: 12px; font-weight: 700; }
+.analysis-terms dd { margin: 0; color: #718077; font-size: 11px; line-height: 1.6; }
+.analysis-warning-list > li { border-color: #eee2c3; background: #fffdf7; }
+.analysis-warning-list strong { color: #6a5a32; font-size: 11px; font-weight: 650; line-height: 1.6; }
 .welcome-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 27px; }
 .eyebrow { margin: 0 0 10px; color: var(--green); font-size: 10px; font-weight: 750; letter-spacing: 0; }
 h1, h2, h3, p { margin-top: 0; }
@@ -341,10 +401,16 @@ h1 { margin-bottom: 9px; font: 500 34px/1.16 Georgia, "Times New Roman", serif; 
   .material-card { padding: 12px 10px; }
   .material-card-main { flex-wrap: wrap; gap: 8px; }
   .material-card-copy { min-width: calc(100% - 55px); }
-  .material-status { margin-left: 42px; }
+  .material-statuses { width: 100%; align-items: flex-start; flex-direction: row; flex-wrap: wrap; margin-left: 42px; }
   .material-actions, .material-error-text, .material-preview { margin-left: 0; }
   .material-actions { gap: 9px; }
   .text-button { font-size: 9px; }
+  .material-detail-card, .source-evidence-card, .source-text-disclosure, .analysis-heading, .analysis-section { padding: 17px 14px; }
+  .material-detail-card h1, .analysis-heading h1 { font-size: 25px; }
+  .analysis-section h2 { font-size: 19px; }
+  .analysis-summary h2 { font-size: 21px; }
+  .source-excerpt, .source-text-disclosure pre { font-size: 11px; }
+  .analysis-result-list > li, .analysis-warning-list > li { padding: 11px; }
   .welcome-row { align-items: flex-start; margin-bottom: 21px; }
   .welcome-stamp { display: none; }
   h1 { max-width: 400px; font-size: 27px; line-height: 1.15; }
