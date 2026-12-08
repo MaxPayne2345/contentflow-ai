@@ -4,6 +4,7 @@ import { config as loadEnv } from "dotenv";
 
 loadEnv({ path: ".env.local" });
 loadEnv();
+process.env.AUTH_TRUSTED_PROXIES ??= "127.0.0.1";
 
 export default defineConfig({
   resolve: {

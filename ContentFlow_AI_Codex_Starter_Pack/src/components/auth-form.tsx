@@ -9,7 +9,7 @@ import { authClient } from "@/lib/auth-client";
 type AuthMode = "sign-in" | "sign-up";
 
 const emailSchema = z.string().trim().email("Введите корректный email.").max(320);
-const passwordSchema = z.string().min(12, "Пароль должен содержать минимум 12 символов.").max(128);
+const passwordSchema = z.string().min(8, "Пароль должен содержать минимум 8 символов.").max(128);
 const registrationSchema = z
   .object({
     name: z.string().trim().min(2, "Имя должно содержать минимум 2 символа.").max(80),
@@ -112,12 +112,12 @@ export function AuthForm({ mode, registered = false }: { mode: AuthMode; registe
           </label>
           <label className="form-field">
             <span>Пароль</span>
-            <input autoComplete={isSignUp ? "new-password" : "current-password"} maxLength={128} minLength={12} name="password" required type="password" />
+            <input autoComplete={isSignUp ? "new-password" : "current-password"} maxLength={128} minLength={8} name="password" required type="password" />
           </label>
           {isSignUp && (
             <label className="form-field">
               <span>Повторите пароль</span>
-              <input autoComplete="new-password" maxLength={128} minLength={12} name="passwordConfirmation" required type="password" />
+              <input autoComplete="new-password" maxLength={128} minLength={8} name="passwordConfirmation" required type="password" />
             </label>
           )}
 

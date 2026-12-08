@@ -1,0 +1,2 @@
+ALTER TABLE "material_processing_jobs" ADD COLUMN "provider_version" text DEFAULT '1' NOT NULL;--> statement-breakpoint
+ALTER TABLE "material_processing_jobs" ALTER COLUMN "provider_version" DROP DEFAULT;

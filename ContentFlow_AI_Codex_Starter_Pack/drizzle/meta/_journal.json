@@ -22,6 +22,34 @@
       "when": 1796728343317,
       "tag": "0002_bumpy_zaladane",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796732677739,
+      "tag": "0003_yummy_talisman",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796734268779,
+      "tag": "0004_kind_silver_surfer",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796736834682,
+      "tag": "0005_jazzy_stranger",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796737347752,
+      "tag": "0006_wet_owl",
+      "breakpoints": true
     }
   ]
 }

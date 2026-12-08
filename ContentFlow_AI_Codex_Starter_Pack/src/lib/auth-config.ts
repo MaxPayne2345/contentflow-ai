@@ -35,7 +35,7 @@ export function createAuth(database: AuthDatabase) {
     }),
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: 12,
+      minPasswordLength: 8,
       maxPasswordLength: 128,
       requireEmailVerification: isProduction,
       autoSignIn: false,

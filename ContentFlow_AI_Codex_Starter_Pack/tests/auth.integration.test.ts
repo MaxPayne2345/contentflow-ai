@@ -8,6 +8,7 @@ import { createAuthRequestHandler } from "@/lib/auth-handler";
 import type { Database } from "@/db/client";
 
 const appUrl = process.env.APP_URL ?? "http://localhost:3000";
+const testRateLimitIp = `198.51.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 254) + 1}`;
 const testEmails: string[] = [];
 let sqlClient: Sql | undefined;
 let database: Database;
@@ -23,7 +24,10 @@ function makeRequest(
     origin?: string;
   } = {},
 ): Request {
-  const headers = new Headers({ Origin: options.origin ?? appUrl });
+  const headers = new Headers({
+    Origin: options.origin ?? appUrl,
+    "x-forwarded-for": testRateLimitIp,
+  });
   if (options.body !== undefined) {
     headers.set("Content-Type", "application/json");
   }
@@ -98,9 +102,10 @@ describe("Better Auth PostgreSQL integration", () => {
     const emailOne = `auth-one-${suffix}@example.com`;
     const emailTwo = `auth-two-${suffix}@example.com`;
     const blockedEmail = `blocked-${suffix}@example.com`;
-    const passwordOne = `LocalAuth-${suffix}-A1!`;
+    const shortPasswordEmail = `short-password-${suffix}@example.com`;
+    const passwordOne = "Abc123!?";
     const passwordTwo = `LocalAuth-${suffix}-B2!`;
-    testEmails.push(emailOne, emailTwo, blockedEmail);
+    testEmails.push(emailOne, emailTwo, blockedEmail, shortPasswordEmail);
 
     const crossOrigin = await callAuth("sign-up/email", {
       method: "POST",
@@ -114,6 +119,12 @@ describe("Better Auth PostgreSQL integration", () => {
       body: { name: "x", email: "not-an-email", password: "short" },
     });
     expect(invalidSignUp.status).toBe(400);
+
+    const sevenCharacterPassword = await callAuth("sign-up/email", {
+      method: "POST",
+      body: { name: "Short Password", email: shortPasswordEmail, password: "Abc123!" },
+    });
+    expect(sevenCharacterPassword.status).toBe(400);
 
     const secondAuthInstance = createAuth(database);
     expect(testAuth.options.rateLimit?.storage).toBe("database");

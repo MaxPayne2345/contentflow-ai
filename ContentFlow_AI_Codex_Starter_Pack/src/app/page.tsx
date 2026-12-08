@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, FilePlus2, FileText, LogOut, Sparkles } from "lucide-react";
+import { ArrowUpRight, FilePlus2, LogOut, Sparkles } from "lucide-react";
 import { DashboardNav } from "@/components/dashboard-nav";
 import { DatabaseStatus } from "@/components/database-status";
 import { requireAuthenticatedUser } from "@/lib/session";
@@ -40,30 +40,12 @@ export default async function DashboardPage() {
           <section className="setup-banner" aria-label="Состояние рабочего пространства">
             <div className="banner-icon"><FilePlus2 size={22} strokeWidth={1.7} aria-hidden="true" /></div>
             <div className="banner-copy">
-              <h2>Рабочее пространство готово к настройке</h2>
-              <p>Пока здесь нет проектов. Следующим шагом подключим создание проектов и загрузку исходных материалов.</p>
+              <h2>Управление проектами готово</h2>
+              <p>Создавайте проекты, описывайте задачи и редактируйте материалы в своём рабочем пространстве.</p>
             </div>
-            <span className="stage-tag">ЭТАП 1</span>
-          </section>
-
-          <section className="section-block" id="projects" aria-labelledby="projects-title">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">НАЧНИТЕ С ИСХОДНИКА</p>
-                <h2 id="projects-title">Ваши проекты</h2>
-              </div>
-              <span className="section-count">0 проектов</span>
-            </div>
-
-            <div className="empty-projects">
-              <div className="empty-illustration" aria-hidden="true">
-                <FileText size={28} strokeWidth={1.5} />
-                <span className="empty-spark">✳</span>
-              </div>
-              <h3>Здесь появятся ваши проекты</h3>
-              <p>Создайте проект, чтобы хранить исходный материал и подготовленные черновики вместе.</p>
-              <span className="coming-action">Создание проектов — следующий этап <ArrowUpRight size={15} aria-hidden="true" /></span>
-            </div>
+            <Link className="button-primary" href="/projects">
+              Перейти к проектам <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
           </section>
 
           <section className="lower-grid" aria-label="Состояние разделов">
