@@ -9,7 +9,11 @@ export type MaterialProcessingErrorCode =
   | "STALE_LEASE"
   | "UNSUPPORTED_VERSION"
   | "ATTEMPTS_EXHAUSTED"
-  | "WORKER_FAILURE";
+  | "WORKER_FAILURE"
+  | "PROVIDER_CONFIGURATION_MISSING"
+  | "UNSUPPORTED_PROVIDER"
+  | "UNSUPPORTED_PROVIDER_VERSION"
+  | "UNSUPPORTED_MODEL";
 
 const SAFE_ERROR_MESSAGES: Record<MaterialProcessingErrorCode, string> = {
   INVALID_MATERIAL: "The material is not available for processing.",
@@ -23,6 +27,10 @@ const SAFE_ERROR_MESSAGES: Record<MaterialProcessingErrorCode, string> = {
   UNSUPPORTED_VERSION: "The job references a processing version that is unavailable.",
   ATTEMPTS_EXHAUSTED: "The processing job exhausted its allowed attempts.",
   WORKER_FAILURE: "The processing worker could not complete the job.",
+  PROVIDER_CONFIGURATION_MISSING: "The provider configuration is missing.",
+  UNSUPPORTED_PROVIDER: "The provider is not supported.",
+  UNSUPPORTED_PROVIDER_VERSION: "The provider version is not supported.",
+  UNSUPPORTED_MODEL: "The model is not supported.",
 };
 
 export class MaterialProcessingError extends Error {

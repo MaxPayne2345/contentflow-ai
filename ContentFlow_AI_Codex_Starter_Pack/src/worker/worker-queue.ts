@@ -13,6 +13,9 @@ export type ClaimedProcessingJob = {
   attempts: number;
   maxAttempts: number;
   createdAt: Date;
+  providerKey: string;
+  providerVersion: string;
+  modelId: string | null;
 };
 
 export type RecoveredProcessingJob = {
@@ -38,6 +41,9 @@ export async function claimNextProcessingJob(
         attempts: materialProcessingJobs.attempts,
         maxAttempts: materialProcessingJobs.maxAttempts,
         createdAt: materialProcessingJobs.createdAt,
+        providerKey: materialProcessingJobs.providerKey,
+        providerVersion: materialProcessingJobs.providerVersion,
+        modelId: materialProcessingJobs.modelId,
       })
       .from(materialProcessingJobs)
       .where(and(
@@ -81,6 +87,9 @@ export async function claimNextProcessingJob(
         maxAttempts: materialProcessingJobs.maxAttempts,
         createdAt: materialProcessingJobs.createdAt,
         leaseToken: materialProcessingJobs.leaseToken,
+        providerKey: materialProcessingJobs.providerKey,
+        providerVersion: materialProcessingJobs.providerVersion,
+        modelId: materialProcessingJobs.modelId,
       });
 
     if (!claimed?.leaseToken) {
@@ -94,6 +103,9 @@ export async function claimNextProcessingJob(
       attempts: claimed.attempts,
       maxAttempts: claimed.maxAttempts,
       createdAt: claimed.createdAt,
+      providerKey: claimed.providerKey,
+      providerVersion: claimed.providerVersion,
+      modelId: claimed.modelId,
     };
   });
 }

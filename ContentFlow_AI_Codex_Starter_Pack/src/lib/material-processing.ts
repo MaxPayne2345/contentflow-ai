@@ -17,7 +17,7 @@ import {
   NORMALIZER_VERSION,
   PIPELINE_VERSION,
 } from "@/lib/processing-versions";
-import { mockProvider } from "@/lib/mock-provider";
+import { resolveProviderByMetadata, type JobProviderMetadata } from "@/lib/provider-factory";
 import { materialAnalysisResults, materialProcessingJobs, sourceMaterials } from "@/db/schema";
 import type { Database } from "@/db/client";
 
@@ -28,7 +28,12 @@ export type PreparedMaterial = {
 };
 
 export type CreateMaterialProcessingJobOptions = {
+  /** Explicit provider instance (used by tests and direct callers). */
   provider?: AIProvider;
+  /** Provider metadata for factory resolution (used by API). */
+  providerKey?: string;
+  providerVersion?: string;
+  modelId?: string | null;
   retryOfJobId?: string;
   attempts?: number;
   maxAttempts?: number;
@@ -38,6 +43,9 @@ export type CreateMaterialProcessingJobOptions = {
 export type ProcessingJobLease = {
   jobId: string;
   leaseToken: string;
+  providerKey: string;
+  providerVersion: string;
+  modelId: string | null;
   provider?: AIProvider;
   providerOptions?: ProviderOptions;
   deferFailurePersistence?: boolean;
@@ -260,8 +268,22 @@ export async function createMaterialProcessingJob(
   materialId: string,
   options: CreateMaterialProcessingJobOptions = {},
 ) {
-  const provider = options.provider ?? mockProvider;
-  const metadata = assertProviderMetadata(provider);
+  let metadata: Readonly<ProviderMetadata>;
+
+  if (options.provider) {
+    // Explicit provider passed (tests, direct callers).
+    metadata = assertProviderMetadata(options.provider);
+  } else {
+    // Resolve via Factory from stored metadata.
+    const factoryMetadata: JobProviderMetadata = {
+      providerKey: options.providerKey ?? "",
+      providerVersion: options.providerVersion ?? "",
+      modelId: options.modelId ?? null,
+    };
+    const resolvedProvider = resolveProviderByMetadata(factoryMetadata);
+    metadata = assertProviderMetadata(resolvedProvider);
+  }
+
   const material = await loadMaterial(database, materialId);
   if (!material) {
     throw new MaterialProcessingError("INVALID_MATERIAL");
@@ -302,7 +324,29 @@ export async function runMaterialProcessingJob(
   if (lease.providerOptions?.signal?.aborted) {
     throw new MaterialProcessingError("STALE_LEASE");
   }
-  const provider = lease.provider ?? mockProvider;
+
+  // Resolve provider via Factory from job metadata.
+  // If an explicit provider is passed, validate its metadata against the job.
+  let provider: AIProvider;
+  if (lease.provider) {
+    const factoryMetadata: JobProviderMetadata = {
+      providerKey: lease.providerKey,
+      providerVersion: lease.providerVersion,
+      modelId: lease.modelId,
+    };
+    const expectedProvider = resolveProviderByMetadata(factoryMetadata);
+    if (lease.provider.metadata.key !== expectedProvider.metadata.key) {
+      throw new MaterialProcessingError("PROVIDER_CONFIGURATION_MISSING");
+    }
+    provider = lease.provider;
+  } else {
+    const factoryMetadata: JobProviderMetadata = {
+      providerKey: lease.providerKey,
+      providerVersion: lease.providerVersion,
+      modelId: lease.modelId,
+    };
+    provider = resolveProviderByMetadata(factoryMetadata);
+  }
 
   let job: {
     id: string;

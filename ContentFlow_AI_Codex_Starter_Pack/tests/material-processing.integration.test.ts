@@ -61,7 +61,11 @@ async function createFixture(label: string, extractedText: string): Promise<Fixt
 }
 
 async function createRunningJob(materialId: string) {
-  const job = await createMaterialProcessingJob(database, materialId);
+  const job = await createMaterialProcessingJob(database, materialId, {
+    providerKey: "mock",
+    providerVersion: "1",
+    modelId: null,
+  });
   const leaseToken = randomUUID();
   await database
     .update(schema.materialProcessingJobs)
@@ -135,7 +139,7 @@ describe("material processing orchestration", () => {
 
     const result = await runMaterialProcessingJob(
       database,
-      { jobId: job.id, leaseToken, provider: recordingProvider },
+      { jobId: job.id, leaseToken, providerKey: "mock", providerVersion: "1", modelId: null, provider: recordingProvider },
     );
     const [persistedJob] = await database
       .select()
@@ -199,7 +203,11 @@ describe("material processing orchestration", () => {
       .returning({ id: schema.sourceMaterials.id });
 
     await expect(
-      createMaterialProcessingJob(database, emptyMaterial.id),
+      createMaterialProcessingJob(database, emptyMaterial.id, {
+        providerKey: "mock",
+        providerVersion: "1",
+        modelId: null,
+      }),
     ).rejects.toMatchObject({ code: "EMPTY_CONTENT" });
     expect(
       await database
@@ -218,7 +226,7 @@ describe("material processing orchestration", () => {
     await expect(
       runMaterialProcessingJob(
         database,
-        { jobId: job.id, leaseToken, provider: invalidProvider },
+        { jobId: job.id, leaseToken, providerKey: "mock", providerVersion: "1", modelId: null, provider: invalidProvider },
       ),
     ).rejects.toMatchObject({
       code: "INVALID_PROVIDER_OUTPUT",
@@ -248,7 +256,7 @@ describe("material processing orchestration", () => {
     await expect(
       runMaterialProcessingJob(
         database,
-        { jobId: job.id, leaseToken, provider: failingProvider },
+        { jobId: job.id, leaseToken, providerKey: "mock", providerVersion: "1", modelId: null, provider: failingProvider },
       ),
     ).rejects.toMatchObject({
       code: "PROVIDER_ERROR",
@@ -263,7 +271,11 @@ describe("material processing orchestration", () => {
   });
 
   it("rolls back success when result insertion fails", async () => {
-    const job = await createMaterialProcessingJob(database, fixtureA!.materialId);
+    const job = await createMaterialProcessingJob(database, fixtureA!.materialId, {
+      providerKey: "mock",
+      providerVersion: "1",
+      modelId: null,
+    });
     const [existingResult] = await database.transaction(async (transaction) => {
       await transaction
         .update(schema.materialProcessingJobs)
@@ -285,7 +297,7 @@ describe("material processing orchestration", () => {
       .where(eq(schema.materialProcessingJobs.id, job.id));
 
     await expect(
-      runMaterialProcessingJob(database, { jobId: job.id, leaseToken }),
+      runMaterialProcessingJob(database, { jobId: job.id, leaseToken, providerKey: "mock", providerVersion: "1", modelId: null }),
     ).rejects.toMatchObject({
       code: "PERSISTENCE_ERROR",
     });
@@ -320,7 +332,7 @@ describe("material processing orchestration", () => {
     await expect(
       runMaterialProcessingJob(
         database,
-        { jobId: job.id, leaseToken, provider: replacingProvider },
+        { jobId: job.id, leaseToken, providerKey: "mock", providerVersion: "1", modelId: null, provider: replacingProvider },
       ),
     ).rejects.toMatchObject({
       code: "STALE_LEASE",
@@ -342,7 +354,7 @@ describe("material processing orchestration", () => {
 
   it("does not mix materials across workspace owners", async () => {
     const { job, leaseToken } = await createRunningJob(fixtureA!.materialId);
-    await runMaterialProcessingJob(database, { jobId: job.id, leaseToken });
+    await runMaterialProcessingJob(database, { jobId: job.id, leaseToken, providerKey: "mock", providerVersion: "1", modelId: null });
 
     const userBResults = await database
       .select({ jobId: schema.materialAnalysisResults.jobId })

@@ -139,7 +139,11 @@ async function createExtraMaterial(
 }
 
 async function createSuccessfulJob(materialId: string) {
-  const job = await createMaterialProcessingJob(database, materialId);
+  const job = await createMaterialProcessingJob(database, materialId, {
+    providerKey: "mock",
+    providerVersion: "1",
+    modelId: null,
+  });
   const [material] = await database
     .select({ text: schema.sourceMaterials.extractedText })
     .from(schema.sourceMaterials)
@@ -431,7 +435,11 @@ describe("material processing HTTP API PostgreSQL integration", () => {
     );
     expect(absent.status).toBe(404);
 
-    const active = await createMaterialProcessingJob(database, userA.materialId);
+    const active = await createMaterialProcessingJob(database, userA.materialId, {
+      providerKey: "mock",
+      providerVersion: "1",
+      modelId: null,
+    });
     const conflict = await handleMaterialAnalysis(
       makeRequest(`/api/materials/${userA.materialId}/analysis`, { cookie: userA.cookie }),
       userA.materialId,
@@ -466,7 +474,11 @@ describe("material processing HTTP API PostgreSQL integration", () => {
   });
 
   it("does not return a result that fails the analysis schema", async () => {
-    const job = await createMaterialProcessingJob(database, userA.materialId);
+    const job = await createMaterialProcessingJob(database, userA.materialId, {
+      providerKey: "mock",
+      providerVersion: "1",
+      modelId: null,
+    });
     await database.transaction(async (transaction) => {
       await transaction
         .update(schema.materialProcessingJobs)
@@ -493,6 +505,9 @@ describe("material processing HTTP API PostgreSQL integration", () => {
 
   it("creates a linked retry after failure and honors attempt limits", async () => {
     const failedJob = await createMaterialProcessingJob(database, userA.materialId, {
+      providerKey: "mock",
+      providerVersion: "1",
+      modelId: null,
       attempts: 1,
       maxAttempts: 3,
     });
@@ -522,6 +537,9 @@ describe("material processing HTTP API PostgreSQL integration", () => {
 
     const otherMaterial = await createExtraMaterial(userA, "exhausted");
     const exhaustedJob = await createMaterialProcessingJob(database, otherMaterial, {
+      providerKey: "mock",
+      providerVersion: "1",
+      modelId: null,
       attempts: 3,
       maxAttempts: 3,
     });
@@ -652,7 +670,11 @@ describe("material processing HTTP API PostgreSQL integration", () => {
   });
 
   it("returns safe error messages for analysis API with database corruption", async () => {
-    const job = await createMaterialProcessingJob(database, userA.materialId);
+    const job = await createMaterialProcessingJob(database, userA.materialId, {
+      providerKey: "mock",
+      providerVersion: "1",
+      modelId: null,
+    });
     await database.transaction(async (transaction) => {
       await transaction
         .update(schema.materialProcessingJobs)

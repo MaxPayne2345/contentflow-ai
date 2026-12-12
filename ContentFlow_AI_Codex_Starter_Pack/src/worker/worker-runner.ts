@@ -3,7 +3,6 @@ import {
   MaterialProcessingError,
 } from "@/lib/material-processing-errors";
 import { runMaterialProcessingJob } from "@/lib/material-processing";
-import { mockProvider } from "@/lib/mock-provider";
 import type { AIProvider } from "@/lib/ai-provider";
 import type { WorkerConfig } from "@/worker/worker-config";
 import { maintainProcessingJobLease } from "@/worker/worker-heartbeat";
@@ -17,9 +16,9 @@ import {
 } from "@/worker/worker-queue";
 import { consoleWorkerLogger, type WorkerLogger } from "@/worker/worker-logger";
 import { waitForWorkerDelay } from "@/worker/worker-timers";
+import { resolveProviderByMetadata, type JobProviderMetadata } from "@/lib/provider-factory";
 
 type WorkerDependencies = {
-  provider?: AIProvider;
   logger?: WorkerLogger;
   materialIds?: readonly string[];
 };
@@ -34,9 +33,15 @@ function startClaimedJob(
   database: Database,
   job: ClaimedProcessingJob,
   config: WorkerConfig,
-  provider: AIProvider,
   logger: WorkerLogger,
 ): ActiveExecution {
+  // Resolve provider via Factory from the claimed job's metadata.
+  const factoryMetadata: JobProviderMetadata = {
+    providerKey: job.providerKey,
+    providerVersion: job.providerVersion,
+    modelId: job.modelId,
+  };
+  const provider = resolveProviderByMetadata(factoryMetadata);
   const processingController = new AbortController();
   const heartbeatController = new AbortController();
   let cancellationReason: "shutdown" | "lease_lost" | undefined;
@@ -69,6 +74,9 @@ function startClaimedJob(
       await runMaterialProcessingJob(database, {
         jobId: job.id,
         leaseToken: job.leaseToken,
+        providerKey: job.providerKey,
+        providerVersion: job.providerVersion,
+        modelId: job.modelId,
         provider,
         providerOptions: { signal: processingController.signal },
         deferFailurePersistence: true,
@@ -185,7 +193,6 @@ export async function runWorker(
   signal: AbortSignal,
   dependencies: WorkerDependencies = {},
 ): Promise<void> {
-  const provider = dependencies.provider ?? mockProvider;
   const logger = dependencies.logger ?? consoleWorkerLogger;
   const active = new Map<string, ActiveExecution>();
 
@@ -223,7 +230,7 @@ export async function runWorker(
           status: "running",
           attempt: job.attempts,
         });
-        const execution = startClaimedJob(database, job, config, provider, logger);
+        const execution = startClaimedJob(database, job, config, logger);
         active.set(job.id, execution);
         void execution.promise.then(() => {
           active.delete(job.id);

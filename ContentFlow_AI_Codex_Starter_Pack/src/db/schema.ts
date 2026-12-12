@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -12,6 +14,7 @@ import {
   uniqueIndex,
   uuid,
   varchar,
+  numeric,
 } from "drizzle-orm/pg-core";
 import { users } from "@/db/auth-schema";
 
@@ -180,6 +183,218 @@ export const materialAnalysisResults = pgTable(
   ],
 );
 
+// ============================================================
+// AI Provider Infrastructure (Stage 7.1.2)
+// ============================================================
+
+export const aiProviderAttemptStatus = pgEnum("ai_provider_attempt_status", [
+  "reserved",
+  "submitted",
+  "succeeded",
+  "rejected",
+  "failed",
+  "unknown",
+  "cancelled",
+]);
+
+export const aiProviderBudgetPeriodType = pgEnum("ai_provider_budget_period_type", [
+  "daily",
+  "monthly",
+]);
+
+export const aiProviderReservationStatus = pgEnum("ai_provider_reservation_status", [
+  "active",
+  "orphaned",
+  "confirmed",
+  "released",
+]);
+
+export const aiProviderReconciliationStatus = pgEnum("ai_provider_reconciliation_status", [
+  "pending",
+  "confirmed",
+  "disputed",
+]);
+
+/**
+ * Physical attempt for each provider call.
+ * One job may have multiple attempts.
+ */
+export const aiProviderAttempts = pgTable(
+  "ai_provider_attempts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => materialProcessingJobs.id, { onDelete: "restrict" }),
+    attemptNumber: integer("attempt_number").notNull().default(1),
+    providerKey: varchar("provider_key", { length: 64 }).notNull(),
+    providerVersion: text("provider_version").notNull(),
+    modelId: varchar("model_id", { length: 128 }),
+    status: aiProviderAttemptStatus("status").notNull().default("reserved"),
+    providerOperationId: text("provider_operation_id"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    errorCode: varchar("error_code", { length: 64 }),
+    errorMessage: varchar("error_message", { length: 500 }),
+  },
+  (table) => [
+    check(
+      "ai_provider_attempts_attempt_number_positive",
+      sql`${table.attemptNumber} > 0`,
+    ),
+    uniqueIndex("ai_provider_attempts_job_attempt_unique")
+      .on(table.jobId, table.attemptNumber),
+    uniqueIndex("ai_provider_attempts_id_job_unique")
+      .on(table.id, table.jobId),
+    index("ai_provider_attempts_job_status_created")
+      .on(table.jobId, table.status, table.createdAt),
+    index("ai_provider_attempts_status_created")
+      .on(table.status, table.createdAt),
+  ],
+);
+
+/**
+ * Owner-configured budget caps.
+ * No lazy initialization — rows created only by explicit admin action.
+ */
+export const aiProviderBudgetLimits = pgTable(
+  "ai_provider_budget_limits",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    providerKey: varchar("provider_key", { length: 64 }).notNull(),
+    periodType: aiProviderBudgetPeriodType("period_type").notNull(),
+    periodStart: date("period_start").notNull(),
+    limitAmountUsd: numeric("limit_amount_usd", { precision: 12, scale: 4 }).notNull(),
+    currency: varchar("currency", { length: 3 }).notNull().default("USD"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    check(
+      "ai_provider_budget_limits_period_positive",
+      sql`${table.limitAmountUsd} > 0`,
+    ),
+    /**
+     * Monthly period must be the first day of the month.
+     * PostgreSQL CHECK constraints cannot call functions, so we use
+     * an expression that verifies period_start equals the first of its month.
+     */
+    sql`CONSTRAINT ai_provider_budget_limits_monthly_first_day CHECK (NOT (period_type = 'monthly' AND period_start != (period_start - (EXTRACT(DAY FROM period_start)::integer - 1))::date))`,
+    uniqueIndex("ai_provider_budget_limits_provider_period_unique")
+      .on(table.providerKey, table.periodType, table.periodStart),
+    index("ai_provider_budget_limits_is_active_period")
+      .on(table.isActive, table.periodStart),
+  ],
+);
+
+/**
+ * Financial reservations under each physical attempt.
+ * Each attempt gets exactly one daily + one monthly reservation.
+ * No cascade delete — financial history must be preserved.
+ */
+export const aiProviderBudgetReservations = pgTable(
+  "ai_provider_budget_reservations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => aiProviderAttempts.id, { onDelete: "restrict" }),
+    /**
+     * Kept for query convenience. The referential integrity is enforced
+     * by the composite FK "ai_provider_budget_reservations_attempt_job_fk"
+     * which ensures job_id matches the job referenced by attempt_id.
+     */
+    jobId: uuid("job_id").notNull(),
+    periodType: aiProviderBudgetPeriodType("period_type").notNull(),
+    periodStart: date("period_start").notNull(),
+    amountUsd: numeric("amount_usd", { precision: 12, scale: 4 }).notNull(),
+    currency: varchar("currency", { length: 3 }).notNull().default("USD"),
+    status: aiProviderReservationStatus("status").notNull().default("active"),
+    actualCostUsd: numeric("actual_cost_usd", { precision: 12, scale: 4 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    check(
+      "ai_provider_budget_reservations_amount_positive",
+      sql`${table.amountUsd} > 0`,
+    ),
+    /**
+     * Monthly period must be the first day of the month.
+     */
+    sql`CONSTRAINT ai_provider_budget_reservations_monthly_first_day CHECK (NOT (period_type = 'monthly' AND period_start != (period_start - (EXTRACT(DAY FROM period_start)::integer - 1))::date))`,
+    /**
+     * Composite FK ensures job_id matches the job referenced by attempt_id.
+     * Replaces the old independent job_id FK.
+     */
+    sql`CONSTRAINT ai_provider_budget_reservations_attempt_job_fk FOREIGN KEY (attempt_id, job_id) REFERENCES "ai_provider_attempts"(id, job_id) ON DELETE RESTRICT ON UPDATE no action`,
+    uniqueIndex("ai_provider_budget_reservations_attempt_period_unique")
+      .on(table.attemptId, table.periodType),
+    index("ai_provider_budget_reservations_attempt_status")
+      .on(table.attemptId, table.status),
+    index("ai_provider_budget_reservations_status_period")
+      .on(table.status, table.periodStart),
+  ],
+);
+
+/**
+ * Immutable append-only event log.
+ */
+export const aiProviderFinancialEvents = pgTable(
+  "ai_provider_financial_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => aiProviderAttempts.id, { onDelete: "restrict" }),
+    eventOrder: integer("event_order").notNull(),
+    eventType: varchar("event_type", { length: 64 }).notNull(),
+    operationId: text("operation_id").notNull(),
+    amountUsd: numeric("amount_usd", { precision: 12, scale: 4 }),
+    currency: varchar("currency", { length: 3 }).notNull().default("USD"),
+    financialData: jsonb("financial_data"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("ai_provider_financial_events_attempt_operation_unique")
+      .on(table.attemptId, table.operationId),
+    uniqueIndex("ai_provider_financial_events_attempt_order_unique")
+      .on(table.attemptId, table.eventOrder),
+    index("ai_provider_financial_events_event_type_created")
+      .on(table.eventType, table.createdAt),
+  ],
+);
+
+/**
+ * Manual financial reconciliation records.
+ */
+export const aiProviderReconciliations = pgTable(
+  "ai_provider_reconciliations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => aiProviderAttempts.id, { onDelete: "restrict" }),
+    reconciliationOperationId: text("reconciliation_operation_id").notNull(),
+    actualCostUsd: numeric("actual_cost_usd", { precision: 12, scale: 4 }),
+    currency: varchar("currency", { length: 3 }).notNull().default("USD"),
+    providerBillingSource: varchar("provider_billing_source", { length: 64 }),
+    status: aiProviderReconciliationStatus("status").notNull().default("pending"),
+    evidence: jsonb("evidence"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("ai_provider_reconciliations_attempt_operation_unique")
+      .on(table.attemptId, table.reconciliationOperationId),
+    index("ai_provider_reconciliations_status_created")
+      .on(table.status, table.createdAt),
+  ],
+);
+
 export type Project = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
 export type SourceMaterial = typeof sourceMaterials.$inferSelect;
@@ -188,3 +403,15 @@ export type MaterialProcessingJob = typeof materialProcessingJobs.$inferSelect;
 export type NewMaterialProcessingJob = typeof materialProcessingJobs.$inferInsert;
 export type MaterialAnalysisResult = typeof materialAnalysisResults.$inferSelect;
 export type NewMaterialAnalysisResult = typeof materialAnalysisResults.$inferInsert;
+
+// AI Provider Infrastructure types
+export type AiProviderAttempt = typeof aiProviderAttempts.$inferSelect;
+export type NewAiProviderAttempt = typeof aiProviderAttempts.$inferInsert;
+export type AiProviderBudgetLimit = typeof aiProviderBudgetLimits.$inferSelect;
+export type NewAiProviderBudgetLimit = typeof aiProviderBudgetLimits.$inferInsert;
+export type AiProviderBudgetReservation = typeof aiProviderBudgetReservations.$inferSelect;
+export type NewAiProviderBudgetReservation = typeof aiProviderBudgetReservations.$inferInsert;
+export type AiProviderFinancialEvent = typeof aiProviderFinancialEvents.$inferSelect;
+export type NewAiProviderFinancialEvent = typeof aiProviderFinancialEvents.$inferInsert;
+export type AiProviderReconciliation = typeof aiProviderReconciliations.$inferSelect;
+export type NewAiProviderReconciliation = typeof aiProviderReconciliations.$inferInsert;

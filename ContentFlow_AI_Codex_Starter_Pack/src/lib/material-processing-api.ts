@@ -17,10 +17,11 @@ import {
 import { MaterialProcessingError, getSafeProcessingError } from "@/lib/material-processing-errors";
 import {
   CHUNKER_VERSION,
+  MOCK_PROVIDER_KEY,
+  MOCK_PROVIDER_VERSION,
   NORMALIZER_VERSION,
   PIPELINE_VERSION,
 } from "@/lib/processing-versions";
-import { mockProvider } from "@/lib/mock-provider";
 
 type ProcessingAuth = ReturnType<typeof createAuth>;
 
@@ -188,9 +189,7 @@ async function findReusableResult(
   fingerprint: string,
   jobId?: string,
 ) {
-  const providerModelFilter = mockProvider.metadata.model === null
-    ? isNull(materialProcessingJobs.modelId)
-    : eq(materialProcessingJobs.modelId, mockProvider.metadata.model);
+  const providerModelFilter = isNull(materialProcessingJobs.modelId);
   const filters = [
     eq(materialProcessingJobs.materialId, materialId),
     eq(materialProcessingJobs.status, "succeeded"),
@@ -198,8 +197,8 @@ async function findReusableResult(
     eq(materialProcessingJobs.pipelineVersion, PIPELINE_VERSION),
     eq(materialProcessingJobs.normalizerVersion, NORMALIZER_VERSION),
     eq(materialProcessingJobs.chunkerVersion, CHUNKER_VERSION),
-    eq(materialProcessingJobs.providerKey, mockProvider.metadata.key),
-    eq(materialProcessingJobs.providerVersion, mockProvider.metadata.version),
+    eq(materialProcessingJobs.providerKey, MOCK_PROVIDER_KEY),
+    eq(materialProcessingJobs.providerVersion, MOCK_PROVIDER_VERSION),
     providerModelFilter,
     eq(materialAnalysisResults.schemaVersion, ANALYSIS_SCHEMA_VERSION),
   ];
@@ -232,8 +231,8 @@ async function findReusableResult(
     const parsed = analysisResultSchema.safeParse(match.resultJson);
     if (
       parsed.success &&
-      parsed.data.provider.key === mockProvider.metadata.key &&
-      parsed.data.provider.model === mockProvider.metadata.model &&
+      parsed.data.provider.key === MOCK_PROVIDER_KEY &&
+      parsed.data.provider.model === null &&
       parsed.data.pipelineVersion === PIPELINE_VERSION
     ) {
       return {
@@ -356,7 +355,11 @@ export async function handleMaterialProcessing(
   }
 
   try {
-    const job = await createMaterialProcessingJob(database, access.material.id);
+    const job = await createMaterialProcessingJob(database, access.material.id, {
+      providerKey: MOCK_PROVIDER_KEY,
+      providerVersion: MOCK_PROVIDER_VERSION,
+      modelId: null,
+    });
     return jsonResponse({ job: publicJob(job), reused: false }, 202);
   } catch (error) {
     return handleJobCreateError(error, database, access.material.id);
@@ -405,9 +408,9 @@ export async function handleMaterialProcessingRetry(
       latest.pipelineVersion === PIPELINE_VERSION &&
       latest.normalizerVersion === NORMALIZER_VERSION &&
       latest.chunkerVersion === CHUNKER_VERSION &&
-      latest.providerKey === mockProvider.metadata.key &&
-      latest.providerVersion === mockProvider.metadata.version &&
-      latest.modelId === mockProvider.metadata.model;
+      latest.providerKey === MOCK_PROVIDER_KEY &&
+      latest.providerVersion === MOCK_PROVIDER_VERSION &&
+      latest.modelId === null;
     if (!matchesCurrentVersions) {
       return errorResponse("Повтор разрешён только для последней неудачной задачи.", 409);
     }
@@ -432,6 +435,9 @@ export async function handleMaterialProcessingRetry(
 
   try {
     const retry = await createMaterialProcessingJob(database, access.material.id, {
+      providerKey: MOCK_PROVIDER_KEY,
+      providerVersion: MOCK_PROVIDER_VERSION,
+      modelId: null,
       retryOfJobId: latest.id,
       attempts: latest.attempts,
       maxAttempts: latest.maxAttempts,
